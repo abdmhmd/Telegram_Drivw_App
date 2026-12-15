@@ -1,0 +1,37 @@
+[36m2026-12-14 01:50:09 [INFO][0m: Configuring PostgreSQL connection pool
+[36m2026-12-14 01:50:09 [INFO][0m:   DB_HOST: 127.0.0.1
+[36m2026-12-14 01:50:09 [INFO][0m:   DB_USER: tdrive
+[36m2026-12-14 01:50:09 [INFO][0m:   DB_NAME: telegram_drive
+[36m2026-12-14 01:50:09 [INFO][0m:   DB_PORT: 5432
+[36m2026-12-14 01:50:09 [INFO][0m:   DB_PASSWORD: [SET]
+[36m2026-12-14 01:50:09 [INFO][0m: Connection pool created
+[36m2026-12-14 01:50:10 [INFO][0m: CORS allowed origins: http://localhost:5173
+[36m2026-12-14 01:50:10 [INFO][0m: Starting server...
+[36m2026-12-14 01:50:10 [INFO][0m: Testing database connection...
+[36m2026-12-14 01:50:10 [INFO][0m: ✅ Database connection test SUCCESS: 1
+[36m2026-12-14 01:50:10 [INFO][0m:   Test query successful: SELECT 1 => 1
+[36m2026-12-14 01:50:10 [INFO][0m: Database connection successful
+[36m2026-12-14 01:50:10 [INFO][0m: Initializing PostgreSQL schema...
+[36m2026-12-14 01:50:10 [INFO][0m: PostgreSQL schema initialized successfully
+[31m2026-12-14 01:50:10 [ERROR][0m: Failed to load session for +10000000000: Not a valid string
+[33m2026-12-14 01:50:10 [WARN][0m: Failed to load session for +10000000000: Not a valid string
+[33m[2026-12-14T01:50:10.361] [INFO] - [Running gramJS version 2.26.21][0m
+[33m[2026-12-14T01:50:10.365] [INFO] - [Connecting to 149.154.167.91:443/TCPFull...][0m
+[33m[2026-12-14T01:50:12.613] [INFO] - [Connection to 149.154.167.91:443/TCPFull complete!][0m
+[33m[2026-12-14T01:50:12.613] [INFO] - [Using LAYER 198 for initial connect][0m
+[36m2026-12-14 01:50:13 [INFO][0m: Session loaded for 963996907425
+[36m2026-12-14 01:50:13 [INFO][0m: Session loadedd   for 963996907425
+[36m2026-12-14 01:50:13 [INFO][0m: Loaded 2 session(s)
+[36m2026-12-14 01:50:13 [INFO][0m: Server running on http://0.0.0.0:5099
+[0mGET /api/health [32m200[0m 2.716 ms - 54[0m
+[33m[2026-12-14T01:50:22.482] [INFO] - [connection closed][0m
+[35m[2026-12-14T01:50:22.482] [WARN] - [Connection closed while receiving data][0m
+Error: Not connected
+    at ConnectionTCPFull.recv (D:\Projects\telegram-drive-web\server\node_modules\telegram\network\connection\Connection.js:71:15)
+    at async MTProtoSender._recvLoop (D:\Projects\telegram-drive-web\server\node_modules\telegram\network\MTProtoSender.js:373:24)
+[33m[2026-12-14T01:50:23.488] [INFO] - [Started reconnecting][0m
+[35m[2026-12-14T01:50:23.488] [WARN] - [[Reconnect] Closing current connection...][0m
+[33m[2026-12-14T01:50:23.489] [INFO] - [Disconnecting from 149.154.167.91:443/TCPFull...][0m
+[33m[2026-12-14T01:50:23.489] [INFO] - [Connecting to 149.154.167.91:443/TCPFull...][0m
+[33m[2026-12-14T01:50:24.109] [INFO] - [Connection to 149.154.167.91:443/TCPFull complete!][0m
+[33m[2026-12-14T01:50:24.110] [INFO] - [Handling reconnect!][0m

@@ -1,0 +1,26 @@
+[36m2026-12-12 06:04:12 [INFO][0m: Configuring PostgreSQL connection pool
+[36m2026-12-12 06:04:12 [INFO][0m:   DB_HOST: 127.0.0.1
+[36m2026-12-12 06:04:12 [INFO][0m:   DB_USER: tdrive
+[36m2026-12-12 06:04:12 [INFO][0m:   DB_NAME: telegram_drive
+[36m2026-12-12 06:04:12 [INFO][0m:   DB_PORT: 5432
+[36m2026-12-12 06:04:12 [INFO][0m:   DB_PASSWORD: [SET]
+[36m2026-12-12 06:04:12 [INFO][0m: Connection pool created
+[36m2026-12-12 06:04:12 [INFO][0m: CORS allowed origins: http://localhost:5173
+[36m2026-12-12 06:04:12 [INFO][0m: Starting server...
+[36m2026-12-12 06:04:12 [INFO][0m: Testing database connection...
+[36m2026-12-12 06:04:12 [INFO][0m: ✅ Database connection test SUCCESS: 1
+[36m2026-12-12 06:04:12 [INFO][0m:   Test query successful: SELECT 1 => 1
+[36m2026-12-12 06:04:12 [INFO][0m: Database connection successful
+[36m2026-12-12 06:04:12 [INFO][0m: Initializing PostgreSQL schema...
+[36m2026-12-12 06:04:12 [INFO][0m: PostgreSQL schema initialized successfully
+[31m2026-12-12 06:04:12 [ERROR][0m: Failed to load session for +10000000000: Not a valid string
+[33m2026-12-12 06:04:12 [WARN][0m: Failed to load session for +10000000000: Not a valid string
+[33m[2026-12-12T06:04:12.429] [INFO] - [Running gramJS version 2.26.21][0m
+[33m[2026-12-12T06:04:12.432] [INFO] - [Connecting to 149.154.167.91:443/TCPFull...][0m
+[33m[2026-12-12T06:04:12.526] [INFO] - [Connection to 149.154.167.91:443/TCPFull complete!][0m
+[33m[2026-12-12T06:04:12.527] [INFO] - [Using LAYER 198 for initial connect][0m
+[36m2026-12-12 06:04:12 [INFO][0m: Session loaded for 963996907425
+[36m2026-12-12 06:04:12 [INFO][0m: Session loadedd   for 963996907425
+[36m2026-12-12 06:04:12 [INFO][0m: Loaded 2 session(s)
+[36m2026-12-12 06:04:12 [INFO][0m: Server running on http://0.0.0.0:5099
+[0mGET /api/health [32m200[0m 2.692 ms - 54[0m

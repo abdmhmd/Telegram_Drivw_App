@@ -1,0 +1,15 @@
+# LOCALHOST-ONLY: deploy config preserved; not used locally.
+# Original VITE_API_BASE_URL was https://teledrivebackend.pxxlspace.cv/api
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  # LOCALHOST-ONLY: localhost API for dev; production value set via Netlify UI
+  VITE_API_BASE_URL = "http://localhost:5000/api"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

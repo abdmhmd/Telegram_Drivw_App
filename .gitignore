@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env
+.env.local
+*.sqlite
+*.production.backup
+uploads/*
+!uploads/.gitkeep
+aiven_conction-data
+*.env
+server/.env
+client/.env
+telegram-drive-mobile/.env
