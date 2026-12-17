@@ -8,6 +8,44 @@ import {
 } from '../utils/secureStore';
 import { uploadFile } from '../utils/upload';
 
+const FOLDER_CACHE_TTL = 60 * 1000;
+const folderCache = new Map();
+
+function folderKey(parentId) {
+  return parentId ?? 'root';
+}
+
+function cacheGet(parentId) {
+  const entry = folderCache.get(folderKey(parentId));
+  if (!entry) return null;
+  if (Date.now() - entry.time > FOLDER_CACHE_TTL) {
+    folderCache.delete(folderKey(parentId));
+    return null;
+  }
+  return entry.data;
+}
+
+function cacheSet(parentId, data) {
+  folderCache.set(folderKey(parentId), { time: Date.now(), data });
+}
+
+function cacheInvalidate(parentId) {
+  folderCache.delete(folderKey(parentId));
+}
+
+function cacheClear() {
+  folderCache.clear();
+}
+
+function patchCachedItems(parentId, updater) {
+  const entry = folderCache.get(folderKey(parentId));
+  if (!entry) return;
+  folderCache.set(folderKey(parentId), {
+    ...entry,
+    data: { ...entry.data, items: updater(entry.data.items) },
+  });
+}
+
 function messageFromError(err, fallback) {
   return (
     err?.response?.data?.error ||
@@ -25,6 +63,7 @@ function ensureAuthExpiryBinding() {
   if (authExpiryBound) return;
   authExpiryBound = true;
   onAuthExpired(() => {
+    cacheClear();
     useStore.setState({
       token: null,
       phone: null,
@@ -78,6 +117,7 @@ const useStore = create((set, get) => ({
 
   clearAuth: async () => {
     await clearStoredAuth();
+    cacheClear();
     set({
       token: null,
       phone: null,
@@ -93,19 +133,38 @@ const useStore = create((set, get) => ({
   // -------------------------------------------------------------------------
   // File actions
   // -------------------------------------------------------------------------
-  loadItems: async (parentId = null) => {
+  loadItems: async (parentId = null, options = {}) => {
+    const { force = false } = options;
+    const label = `[perf] loadItems:${folderKey(parentId)}:${Date.now()}`;
+    if (__DEV__) console.time(label);
     set({ isLoading: true, error: null });
-    try {
-      const res = await filesApi.list(parentId);
+
+    const cached = force ? null : cacheGet(parentId);
+    if (cached) {
+      if (__DEV__) console.timeEnd(label);
       set({
-        items: res.data.items,
+        items: cached.items,
         currentFolder: parentId,
-        breadcrumbs: res.data.breadcrumbs || [{ id: 'root', name: 'Root' }],
-        stats: res.data.stats,
+        breadcrumbs: cached.breadcrumbs,
+        stats: cached.stats,
         isLoading: false,
       });
+      return;
+    }
+
+    try {
+      const res = await filesApi.list(parentId);
+      const data = {
+        items: res.data.items,
+        breadcrumbs: res.data.breadcrumbs || [{ id: 'root', name: 'Root' }],
+        stats: res.data.stats,
+      };
+      cacheSet(parentId, data);
+      set({ ...data, currentFolder: parentId, isLoading: false });
+      if (__DEV__) console.timeEnd(label);
     } catch (err) {
       const msg = messageFromError(err, 'Failed to load files');
+      if (__DEV__) console.timeEnd(label);
       set({ error: msg, isLoading: false });
       get().notify('error', msg);
     }
@@ -130,15 +189,18 @@ const useStore = create((set, get) => ({
         get().notify('error', `Upload failed: ${msg}`);
       }
     }
-    await get().loadItems(parentId);
+    cacheInvalidate(parentId);
+    await get().loadItems(parentId, { force: true });
     return results;
   },
 
   deleteItem: async (itemId) => {
+    const parentId = get().currentFolder;
     try {
       await filesApi.delete(itemId);
+      cacheInvalidate(parentId);
       get().notify('success', 'File deleted');
-      await get().loadItems(get().currentFolder);
+      await get().loadItems(parentId, { force: true });
     } catch (err) {
       const status = err.response?.status;
       let msg = messageFromError(err, 'Failed to delete');
@@ -153,8 +215,9 @@ const useStore = create((set, get) => ({
   renameItem: async (itemId, name) => {
     try {
       await filesApi.rename(itemId, name);
+      cacheInvalidate(get().currentFolder);
       get().notify('success', 'Renamed successfully');
-      await get().loadItems(get().currentFolder);
+      await get().loadItems(get().currentFolder, { force: true });
     } catch (err) {
       const status = err.response?.status;
       let msg = messageFromError(err, 'Failed to rename');
@@ -169,8 +232,10 @@ const useStore = create((set, get) => ({
   moveItem: async (itemId, parentId) => {
     try {
       await filesApi.move(itemId, parentId);
+      cacheInvalidate(get().currentFolder);
+      cacheInvalidate(parentId);
       get().notify('success', 'Moved successfully');
-      await get().loadItems(get().currentFolder);
+      await get().loadItems(get().currentFolder, { force: true });
     } catch (err) {
       const status = err.response?.status;
       let msg = messageFromError(err, 'Failed to move');
@@ -185,8 +250,9 @@ const useStore = create((set, get) => ({
   createFolder: async (name, parentId) => {
     try {
       await filesApi.createFolder(name, parentId);
+      cacheInvalidate(parentId);
       get().notify('success', 'Folder created');
-      await get().loadItems(parentId);
+      await get().loadItems(parentId, { force: true });
     } catch (err) {
       const msg = messageFromError(err, 'Failed to create folder');
       set({ error: msg });
@@ -217,6 +283,58 @@ const useStore = create((set, get) => ({
   // -------------------------------------------------------------------------
   // Navigation / selection
   // -------------------------------------------------------------------------
+  removeItemOptimistically: (itemId) => {
+    const parentId = get().currentFolder;
+    const previousItems = get().items;
+    const previousCached = cacheGet(parentId);
+    set({ items: previousItems.filter((item) => String(item.id) !== String(itemId)) });
+    patchCachedItems(parentId, (items) =>
+      items.filter((item) => String(item.id) !== String(itemId))
+    );
+    return () => {
+      set({ items: previousItems });
+      if (previousCached) cacheSet(parentId, previousCached);
+    };
+  },
+
+  commitOptimisticChange: (parentId = get().currentFolder) => {
+    const { items, breadcrumbs, stats } = get();
+    cacheSet(parentId, { items, breadcrumbs, stats });
+  },
+
+  addOptimisticUpload: (file, parentId = get().currentFolder) => {
+    const previousItems = get().items;
+    const previousCached = cacheGet(parentId);
+    const tempId = `uploading-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const placeholder = {
+      id: tempId,
+      name: file.name,
+      mime_type: file.type,
+      size: file.size,
+      is_folder: false,
+      is_uploading: true,
+    };
+    set({ items: [placeholder, ...previousItems] });
+    patchCachedItems(parentId, (items) => [placeholder, ...items]);
+    return {
+      tempId,
+      revert: () => {
+        set({ items: previousItems });
+        if (previousCached) cacheSet(parentId, previousCached);
+        else cacheInvalidate(parentId);
+      },
+    };
+  },
+
+  finishOptimisticUpload: (tempId, item, parentId = get().currentFolder) => {
+    set((state) => ({
+      items: state.items.map((entry) => (entry.id === tempId ? item : entry)),
+    }));
+    patchCachedItems(parentId, (items) =>
+      items.map((entry) => (entry.id === tempId ? item : entry))
+    );
+  },
+
   navigateToFolder: async (folderId) => {
     if (folderId === 'root' || folderId === null || folderId === undefined) {
       await get().loadItems(null);

@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "e604d083-d36d-4f24-8e27-b8626832b95d"
+      }
+    },
+    "android": {
+      "package": "com.abd_mhmd2006.telegramdrive"
+    }
+  }
+}

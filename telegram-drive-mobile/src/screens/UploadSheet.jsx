@@ -11,6 +11,8 @@ export default function UploadSheet({ visible, onClose, parentId = null }) {
   const insets = useSafeAreaInsets();
   const loadItems = useStore((state) => state.loadItems);
   const notify = useStore((state) => state.notify);
+  const addOptimisticUpload = useStore((state) => state.addOptimisticUpload);
+  const finishOptimisticUpload = useStore((state) => state.finishOptimisticUpload);
 
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -96,6 +98,8 @@ export default function UploadSheet({ visible, onClose, parentId = null }) {
     if (!file || uploading) return;
     setUploading(true);
     setError('');
+    if (__DEV__) console.time('[perf] upload');
+    const optimistic = addOptimisticUpload(file, parentId);
     setProgress({ loaded: 0, total: file.size || 0, percent: 0 });
     setSpeed(0);
     setEta(null);
@@ -106,12 +110,16 @@ export default function UploadSheet({ visible, onClose, parentId = null }) {
     uploadRef.current = handle;
 
     try {
-      await handle.promise;
-      await loadItems(parentId);
+      const data = await handle.promise;
+      finishOptimisticUpload(optimistic.tempId, data.item, parentId);
+      if (__DEV__) console.timeEnd('[perf] upload');
+      loadItems(parentId, { force: true });
       notify('success', `${file.name} uploaded`);
       reset();
       onClose();
     } catch (err) {
+      optimistic.revert();
+      if (__DEV__) console.timeEnd('[perf] upload');
       setUploading(false);
       uploadRef.current = null;
       if (err?.name === 'AbortError') {

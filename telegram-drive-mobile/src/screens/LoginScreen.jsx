@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { authApi } from '../api';
+import { API_BASE_URL, authApi } from '../api';
 import useStore from '../store/useStore';
 
 export default function LoginScreen({ navigation }) {
@@ -34,6 +34,13 @@ export default function LoginScreen({ navigation }) {
       const res = await authApi.login({ phone: value });
       await setAuth(res.data.token, res.data.phone);
     } catch (err) {
+      console.log('[login] error', {
+        code: err.code,
+        message: err.message,
+        status: err.response?.status,
+        data: err.response?.data,
+        baseURL: API_BASE_URL,
+      });
       const status = err.response?.status;
       const message = err.response?.data?.error || err.message || 'Login failed. Please try again.';
       setError(message);

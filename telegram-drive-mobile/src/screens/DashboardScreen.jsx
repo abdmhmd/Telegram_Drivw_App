@@ -16,6 +16,8 @@ import { authApi, filesApi } from '../api';
 import useStore from '../store/useStore';
 import AppModal from '../components/AppModal';
 import ConfirmModal from '../components/ConfirmModal';
+import ImagePreviewModal from '../components/ImagePreviewModal';
+import AudioPreviewModal from '../components/AudioPreviewModal';
 import UploadSheet from './UploadSheet';
 import { downloadFile } from '../utils/download';
 import { formatSize, maskPhone } from '../utils/format';
@@ -29,11 +31,36 @@ function fileIconName(mimeType, name) {
   return 'document';
 }
 
+function fileExtension(name) {
+  return String(name || '').split('.').pop()?.toLowerCase();
+}
+
+function isImagePreviewable(item) {
+  const mime = String(item?.mime_type || '').toLowerCase();
+  return mime.startsWith('image/') || ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(fileExtension(item?.name));
+}
+
+function isAudioPreviewable(item) {
+  const mime = String(item?.mime_type || '').toLowerCase();
+  return (
+    mime.startsWith('audio/') || ['mp3', 'wav', 'm4a', 'ogg', 'aac'].includes(fileExtension(item?.name))
+  );
+}
+
+function isDeferredPreview(item) {
+  const mime = String(item?.mime_type || '').toLowerCase();
+  return (
+    mime === 'application/pdf' ||
+    mime.startsWith('text/') ||
+    ['pdf', 'txt', 'md', 'csv', 'json', 'log'].includes(fileExtension(item?.name))
+  );
+}
+
 function FileRow({ item, onPress, onDownload, onDelete, isDownloading }) {
   return (
     <Pressable
-      onPress={onPress}
-      className={`flex-row items-center px-4 py-3 ${item.is_folder ? 'active:bg-zinc-900' : ''}`}
+      onPress={!item.is_uploading ? onPress : undefined}
+      className={`flex-row items-center px-4 py-3 ${!item.is_uploading ? 'active:bg-zinc-900' : ''}`}
     >
       <View
         className={`w-10 h-10 rounded-xl items-center justify-center ${item.is_folder ? 'bg-amber-500/15' : 'bg-brand-500/10'}`}
@@ -49,53 +76,61 @@ function FileRow({ item, onPress, onDownload, onDelete, isDownloading }) {
           {item.name}
         </Text>
         <Text className="text-zinc-500 text-xs mt-0.5" numberOfLines={1}>
-          {item.is_folder ? 'Folder' : item.mime_type || 'File'}
+          {item.is_uploading ? 'Uploading…' : item.is_folder ? 'Folder' : item.mime_type || 'File'}
         </Text>
       </View>
-      {!item.is_folder ? (
+      {!item.is_folder && !item.is_uploading ? (
         <Text className="text-zinc-400 text-xs mr-1">{formatSize(item.size)}</Text>
       ) : null}
       <View className="flex-row items-center ml-2">
-        {!item.is_folder ? (
-          isDownloading ? (
-            <View className="w-10 h-10 mr-3 items-center justify-center">
-              <ActivityIndicator size="small" color="#00FF66" />
-            </View>
-          ) : (
+        {item.is_uploading ? (
+          <View className="w-10 h-10 mr-3 items-center justify-center">
+            <ActivityIndicator size="small" color="#00FF66" />
+          </View>
+        ) : (
+          <>
+            {!item.is_folder ? (
+              isDownloading ? (
+                <View className="w-10 h-10 mr-3 items-center justify-center">
+                  <ActivityIndicator size="small" color="#00FF66" />
+                </View>
+              ) : (
+                <Pressable
+                  onPress={(event) => {
+                    event.stopPropagation();
+                    onDownload?.();
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Download ${item.name}`}
+                  className="w-10 h-10 mr-3 rounded-full items-center justify-center active:bg-zinc-800"
+                >
+                  {({ pressed }) => (
+                    <Ionicons
+                      name="cloud-download-outline"
+                      size={20}
+                      color={pressed ? '#ffffff' : '#a1a1aa'}
+                    />
+                  )}
+                </Pressable>
+              )
+            ) : null}
             <Pressable
               onPress={(event) => {
                 event.stopPropagation();
-                onDownload?.();
+                onDelete?.();
               }}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel={`Download ${item.name}`}
-              className="w-10 h-10 mr-3 rounded-full items-center justify-center active:bg-zinc-800"
+              accessibilityLabel={`Delete ${item.name}`}
+              className="w-10 h-10 rounded-full items-center justify-center active:bg-zinc-800"
             >
               {({ pressed }) => (
-                <Ionicons
-                  name="cloud-download-outline"
-                  size={20}
-                  color={pressed ? '#ffffff' : '#a1a1aa'}
-                />
+                <Ionicons name="trash-outline" size={20} color={pressed ? '#ffffff' : '#a1a1aa'} />
               )}
             </Pressable>
-          )
-        ) : null}
-        <Pressable
-          onPress={(event) => {
-            event.stopPropagation();
-            onDelete?.();
-          }}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={`Delete ${item.name}`}
-          className="w-10 h-10 rounded-full items-center justify-center active:bg-zinc-800"
-        >
-          {({ pressed }) => (
-            <Ionicons name="trash-outline" size={20} color={pressed ? '#ffffff' : '#a1a1aa'} />
-          )}
-        </Pressable>
+          </>
+        )}
       </View>
       {item.is_folder ? (
         <View className="w-5 ml-1 items-end">
@@ -132,11 +167,14 @@ export default function DashboardScreen() {
   const isLoading = useStore((state) => state.isLoading);
   const error = useStore((state) => state.error);
   const notice = useStore((state) => state.notice);
+  const notify = useStore((state) => state.notify);
   const clearError = useStore((state) => state.clearError);
   const clearNotice = useStore((state) => state.clearNotice);
   const loadItems = useStore((state) => state.loadItems);
   const navigateToFolder = useStore((state) => state.navigateToFolder);
   const createFolder = useStore((state) => state.createFolder);
+  const removeItemOptimistically = useStore((state) => state.removeItemOptimistically);
+  const commitOptimisticChange = useStore((state) => state.commitOptimisticChange);
   const clearAuth = useStore((state) => state.clearAuth);
 
   const [uploadVisible, setUploadVisible] = useState(false);
@@ -150,13 +188,15 @@ export default function DashboardScreen() {
   const [deleting, setDeleting] = useState(false);
   const [logoutVisible, setLogoutVisible] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [imagePreview, setImagePreview] = useState(null);
+  const [audioPreview, setAudioPreview] = useState(null);
 
   useEffect(() => {
     loadItems(null);
   }, [loadItems]);
 
   useEffect(() => {
-    if (notice?.type === 'success') {
+    if (notice) {
       const timer = setTimeout(() => clearNotice(), 3500);
       return () => clearTimeout(timer);
     }
@@ -194,14 +234,29 @@ export default function DashboardScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadItems(currentFolder);
+    await loadItems(currentFolder, { force: true });
     setRefreshing(false);
   };
 
   const handleItemPress = (item) => {
+    if (!item || item.is_uploading) return;
     if (item.is_folder) {
       navigateToFolder(item.id);
+      return;
     }
+    if (isImagePreviewable(item)) {
+      setImagePreview(item);
+      return;
+    }
+    if (isAudioPreviewable(item)) {
+      setAudioPreview(item);
+      return;
+    }
+    if (isDeferredPreview(item)) {
+      notify('info', 'Preview not supported yet');
+      return;
+    }
+    handleDownload(item);
   };
 
   const handleDownload = async (item) => {
@@ -234,19 +289,23 @@ export default function DashboardScreen() {
 
   const handleDelete = async () => {
     if (!deleteTarget || deleting) return;
+    const target = deleteTarget;
     setDeleting(true);
+    if (__DEV__) console.time('[perf] delete');
+    let revert = null;
     try {
-      await filesApi.delete(deleteTarget.id);
-      const label = deleteTarget.is_folder ? 'Folder' : 'File';
-      const name = deleteTarget.name;
+      revert = removeItemOptimistically(target.id);
+      await filesApi.delete(target.id);
+      commitOptimisticChange(currentFolder);
+      const label = target.is_folder ? 'Folder' : 'File';
       setDeleteTarget(null);
       setFeedback({
         type: 'success',
         title: `${label} deleted`,
-        message: `"${name}" was deleted successfully.`,
+        message: `"${target.name}" was deleted successfully.`,
       });
-      await loadItems(currentFolder);
     } catch (err) {
+      revert?.();
       const status = err?.response?.status;
       let message =
         err?.response?.data?.error || err?.message || 'Something went wrong. Please try again.';
@@ -257,6 +316,7 @@ export default function DashboardScreen() {
       setDeleteTarget(null);
       setFeedback({ type: 'error', title: 'Delete failed', message });
     } finally {
+      if (__DEV__) console.timeEnd('[perf] delete');
       setDeleting(false);
     }
   };
@@ -454,6 +514,18 @@ export default function DashboardScreen() {
       </View>
 
       <UploadSheet visible={uploadVisible} onClose={() => setUploadVisible(false)} parentId={currentFolder} />
+
+      <ImagePreviewModal
+        visible={!!imagePreview}
+        item={imagePreview}
+        onClose={() => setImagePreview(null)}
+      />
+
+      <AudioPreviewModal
+        visible={!!audioPreview}
+        item={audioPreview}
+        onClose={() => setAudioPreview(null)}
+      />
 
       <ConfirmModal
         visible={!!deleteTarget}
